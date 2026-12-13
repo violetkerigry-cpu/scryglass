@@ -1,70 +1,99 @@
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-
 plugins {
-	id "fabric-loom" version "1.9-SNAPSHOT"
-	id "maven-publish"
-	id "org.jetbrains.kotlin.jvm" version "2.2.21"
+    id 'java-library'
+    id 'maven-publish'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'org.jetbrains.kotlin.jvm' version '2.2.0'
 }
 
-version = mod_version
-group = maven_group
+version = project.mod_version
+group = project.maven_group
 
 base {
-	archivesName = archives_base_name
-}
-
-loom {
-	accessWidenerPath = file("src/main/resources/scryglass.accesswidener")
+    archivesName = project.archives_base_name
 }
 
 repositories {
-    maven { url = "https://maven.blamejared.com/" }
-    maven { url = "https://maven.ladysnake.org/releases" }
-    maven { url = "https://maven.shedaniel.me/" }
-    maven { url = "https://maven.terraformersmc.com/releases" }
-	maven { url = "https://maven.hexxy.media" }
+    mavenLocal()
+    maven {
+        name = 'Kotlin for Forge'
+        url = 'https://thedarkcolour.github.io/KotlinForForge/'
+        content { includeGroup "thedarkcolour" }
+    }
 }
 
-dependencies {
-	minecraft "com.mojang:minecraft:$minecraft_version"
-	mappings "net.fabricmc:yarn:$yarn_mappings"
-	modImplementation "net.fabricmc:fabric-loader:$loader_version"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:$fabric_api_version"
-	modImplementation "net.fabricmc:fabric-language-kotlin:$fabric_kotlin_version"
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+kotlin.jvmToolchain(21)
 
-	modImplementation("at.petra-k.hexcasting:hexcasting-fabric-$minecraft_version:$hexcasting_version") {
-		exclude module: "phosphor"
-		exclude module: "lithium"
-		exclude module: "emi"
-	}
+sourceSets {
+    main {
+        resources {
+            srcDirs = ['src/main/resources']
+        }
+    }
+}
 
-	modLocalRuntime "dev.onyxstudios.cardinal-components-api:cardinal-components-api:$cardinal_components_version"
-	modLocalRuntime "me.shedaniel.cloth:cloth-config-fabric:$cloth_config_version"
-	modLocalRuntime "com.samsthenerd.inline:inline-fabric:$minecraft_version-$inline_version"
-	modLocalRuntime "vazkii.patchouli:Patchouli:$minecraft_version-$patchouli_version-FABRIC"
-	modLocalRuntime "at.petra-k.paucal:paucal-fabric-$minecraft_version:$paucal_version"
-	modLocalRuntime "io.github.tropheusj:serialization-hooks:0.4.99999"
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
 }
 
 processResources {
-	inputs.property "version", version
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
+    def ver = version
+    inputs.property "version", ver
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": ver
+    }
 }
 
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 17
+dependencies {
+    implementation 'thedarkcolour:kotlinforforge-neoforge:5.3.0'
+
+    implementation fileTree(dir: "${rootProject.rootDir}/libs", include: "*.jar")
 }
 
-tasks.withType(KotlinCompile).configureEach {
-	kotlinOptions {
-		jvmTarget = "17"
-	}
+tasks.named('jar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-java {
-	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_17
-	targetCompatibility = JavaVersion.VERSION_17
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
 }

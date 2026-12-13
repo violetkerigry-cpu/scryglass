@@ -3,54 +3,69 @@ package miyucomics.scryglass
 import miyucomics.scryglass.misc.PlayerEntityMinterface
 import miyucomics.scryglass.misc.ScryglassActions
 import miyucomics.scryglass.visions.*
-import net.fabricmc.api.ModInitializer
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents
-import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder
-import net.fabricmc.fabric.api.event.registry.RegistryAttribute
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
-import net.minecraft.registry.Registry
-import net.minecraft.registry.RegistryKey
-import net.minecraft.registry.SimpleRegistry
-import net.minecraft.util.Identifier
-import net.minecraft.util.math.ColorHelper
-import net.minecraft.util.math.Vec3d
+import net.minecraft.core.Registry
+import net.minecraft.resources.ResourceKey
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.util.FastColor
+import net.minecraft.world.phys.Vec3
+import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.IEventBus
+import net.neoforged.fml.common.Mod
+import net.neoforged.fml.loading.FMLEnvironment
+import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.entity.player.PlayerEvent
+import net.neoforged.neoforge.registries.NewRegistryEvent
+import net.neoforged.neoforge.registries.RegisterEvent
+import net.neoforged.neoforge.registries.RegistryBuilder
 import org.joml.Vector3f
 
-class ScryglassMain : ModInitializer {
-	override fun onInitialize() {
-		ScryglassActions.init()
+@Mod(ScryglassMain.MOD_ID)
+class ScryglassMain(modBus: IEventBus) {
+	init {
+		ScryglassActions.init(modBus)
 
-		registerVisionType(LineVision.TYPE)
-		registerVisionType(TextVision.TYPE)
-		registerVisionType(RectVision.TYPE)
+		modBus.addListener<NewRegistryEvent> { event ->
+			event.register(VISION_REGISTRY)
+		}
+		modBus.addListener<RegisterEvent> { event ->
+			event.register(VISION_REGISTRY_KEY) { helper ->
+				helper.register(LineVision.TYPE.identifier, LineVision.TYPE)
+				helper.register(TextVision.TYPE.identifier, TextVision.TYPE)
+				helper.register(RectVision.TYPE.identifier, RectVision.TYPE)
+			}
+		}
+		modBus.addListener(ScryglassNetworking::register)
 
-		ServerPlayConnectionEvents.JOIN.register { handler, _, _ ->
-			(handler.player as PlayerEntityMinterface).getScryglassState().prime(handler.player)
+		NeoForge.EVENT_BUS.addListener<PlayerEvent.PlayerLoggedInEvent> { event ->
+			val player = event.entity as? ServerPlayer ?: return@addListener
+			(player as PlayerEntityMinterface).getScryglassState().prime(player)
 		}
 
-		ServerPlayNetworking.registerGlobalReceiver(DIMENSIONS_CHANNEL) { _, player, _, buf, _ ->
-			(player as PlayerEntityMinterface).setWindowSize(Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()))
+		NeoForge.EVENT_BUS.addListener<PlayerEvent.Clone> { event ->
+			if (!event.isWasDeath) return@addListener
+			val oldPlayer = event.original as? PlayerEntityMinterface ?: return@addListener
+			val newPlayer = event.entity as? PlayerEntityMinterface ?: return@addListener
+			newPlayer.setWindowSize(oldPlayer.getWindowSize())
 		}
 
-		ServerPlayerEvents.AFTER_RESPAWN.register { old, new, _ ->
-			(old as PlayerEntityMinterface).setWindowSize((new as PlayerEntityMinterface).getWindowSize())
+		if (FMLEnvironment.dist == Dist.CLIENT) {
+			ScryglassClient.init(modBus)
 		}
-	}
-
-	fun registerVisionType(type: VisionType<*>) {
-		Registry.register(VISION_REGISTRY, type.identifier, type)
 	}
 
 	companion object {
-		val VISION_REGISTRY: SimpleRegistry<VisionType<out AbstractVision>> = FabricRegistryBuilder.createSimple<VisionType<out AbstractVision>>(RegistryKey.ofRegistry(id("visions"))).attribute(RegistryAttribute.MODDED).buildAndRegister()
+		const val MOD_ID = "scryglass"
 
-		fun id(string: String) = Identifier("scryglass", string)
-		val DIMENSIONS_CHANNEL = id("dimensions")
-		val PRIMER_CHANNEL = id("full_sync")
-		val UPDATE_CHANNEL = id("update")
+		val VISION_REGISTRY_KEY: ResourceKey<Registry<VisionType<out AbstractVision>>> =
+			ResourceKey.createRegistryKey(id("visions"))
+		val VISION_REGISTRY: Registry<VisionType<out AbstractVision>> =
+			RegistryBuilder(VISION_REGISTRY_KEY).create()
 
-		fun floatVector(vec: Vec3d) = Vector3f(vec.x.toFloat(), vec.y.toFloat(), vec.z.toFloat())
-		fun interpretColor(vec: Vec3d) = ColorHelper.Argb.getArgb(255, (vec.x * 255).toInt(), (vec.y * 255).toInt(), (vec.z * 255).toInt())
+		fun id(string: String): ResourceLocation = ResourceLocation.fromNamespaceAndPath(MOD_ID, string)
+
+		fun floatVector(vec: Vec3) = Vector3f(vec.x.toFloat(), vec.y.toFloat(), vec.z.toFloat())
+		fun interpretColor(vec: Vec3) =
+			FastColor.ARGB32.color(255, (vec.x * 255).toInt(), (vec.y * 255).toInt(), (vec.z * 255).toInt())
 	}
 }

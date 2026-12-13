@@ -1,0 +1,35 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mixins]]
+config = "scryglass.mixins.json"
+
+[[mods]]
+modId = "scryglass"
+version = "${version}"
+displayName = "Scryglass"
+logoFile = "assets/scryglass/icon.png"
+authors = "miyucomics"
+description = "HUD drawing addon for Hex Casting."
+
+[[dependencies.scryglass]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.scryglass]]
+modId = "neoforge"
+mandatory = true
+versionRange = "[21.1.200,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.scryglass]]
+modId = "hexcasting"
+mandatory = true
+versionRange = "[0.12.0-devel-pre-1,)"
+ordering = "NONE"
+side = "BOTH"

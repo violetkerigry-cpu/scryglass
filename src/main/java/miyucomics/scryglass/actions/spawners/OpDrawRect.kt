@@ -10,12 +10,12 @@ import miyucomics.scryglass.ScryglassMain.Companion.floatVector
 import miyucomics.scryglass.ScryglassMain.Companion.interpretColor
 import miyucomics.scryglass.misc.PlayerEntityMinterface
 import miyucomics.scryglass.visions.RectVision
-import net.minecraft.server.network.ServerPlayerEntity
+import net.minecraft.server.level.ServerPlayer
 
 object OpDrawRect : ConstMediaAction {
 	override val argc = 4
 	override fun execute(args: List<Iota>, env: CastingEnvironment): List<Iota> {
-		if (env.caster !is ServerPlayerEntity)
+		if (env.castingEntity !is ServerPlayer)
 			throw MishapBadCaster()
 
 		val index = args.getInt(0, argc)
@@ -23,7 +23,7 @@ object OpDrawRect : ConstMediaAction {
 		val size = floatVector(args.getVec3(2, argc))
 		val color = interpretColor(args.getVec3(3, argc))
 
-		val scryglassState = (env.caster!! as PlayerEntityMinterface).getScryglassState()
+		val scryglassState = (env.castingEntity!! as PlayerEntityMinterface).getScryglassState()
 		scryglassState.setVision(index, RectVision(position, size, color))
 		return emptyList()
 	}

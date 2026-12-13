@@ -1,9 +1,9 @@
 package miyucomics.scryglass.misc
 
-import net.minecraft.util.math.Vec3d
+import net.minecraft.world.phys.Vec3
 
 interface PlayerEntityMinterface {
-	fun getWindowSize(): Vec3d
-	fun setWindowSize(size: Vec3d)
 	fun getScryglassState(): ScryglassState
+	fun getWindowSize(): Vec3
+	fun setWindowSize(size: Vec3)
 }

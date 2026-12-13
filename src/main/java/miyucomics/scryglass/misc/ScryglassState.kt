@@ -1,14 +1,12 @@
 package miyucomics.scryglass.misc
 
 import at.petrak.hexcasting.api.utils.asCompound
-import miyucomics.scryglass.ScryglassMain
 import miyucomics.scryglass.ScryglassMain.Companion.VISION_REGISTRY
+import miyucomics.scryglass.ScryglassNetworking
 import miyucomics.scryglass.visions.AbstractVision
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
-import net.minecraft.nbt.NbtCompound
-import net.minecraft.nbt.NbtList
-import net.minecraft.server.network.ServerPlayerEntity
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.ListTag
+import net.minecraft.server.level.ServerPlayer
 
 class ScryglassState(val frame: MutableMap<Int, AbstractVision>) {
 	private val additions: MutableMap<Int, AbstractVision> = mutableMapOf()
@@ -28,41 +26,26 @@ class ScryglassState(val frame: MutableMap<Int, AbstractVision>) {
 		removals.add(index)
 	}
 
-	fun prime(player: ServerPlayerEntity) {
-		val buf = PacketByteBufs.create()
-		buf.writeInt(frame.size)
-		frame.forEach { (index, vision) ->
-			buf.writeInt(index)
-			vision.writeToBuf(buf)
-		}
-		ServerPlayNetworking.send(player, ScryglassMain.PRIMER_CHANNEL, buf)
+	fun prime(player: ServerPlayer) {
+		ScryglassNetworking.sendPrimer(player, frame)
 	}
 
-	fun push(player: ServerPlayerEntity) {
+	fun push(player: ServerPlayer) {
 		if (additions.isEmpty() && removals.isEmpty())
 			return
 
-		ServerPlayNetworking.send(player, ScryglassMain.UPDATE_CHANNEL, PacketByteBufs.create().apply {
-			writeInt(removals.size)
-			removals.forEach(::writeInt)
-
-			writeInt(additions.size)
-			additions.forEach { (index, vision) ->
-				writeInt(index)
-				vision.writeToBuf(this)
-			}
-		})
+		ScryglassNetworking.sendUpdate(player, removals, additions)
 
 		additions.clear()
 		removals.clear()
 	}
 
-	fun serialize(): NbtList {
-		val list = NbtList()
+	fun serialize(): ListTag {
+		val list = ListTag()
 		for ((index, vision) in frame) {
-			list.add(NbtCompound().apply {
+			list.add(CompoundTag().apply {
 				putInt("index", index)
-				putString("type", VISION_REGISTRY.getId(vision.type)!!.toString())
+				putString("type", VISION_REGISTRY.getKey(vision.type)!!.toString())
 				vision.writeToCompound(this)
 			})
 		}
@@ -71,7 +54,7 @@ class ScryglassState(val frame: MutableMap<Int, AbstractVision>) {
 
 	companion object {
 		@JvmStatic
-		fun deserialize(list: NbtList): ScryglassState {
+		fun deserialize(list: ListTag): ScryglassState {
 			return ScryglassState(list.map { it.asCompound }.associate { it.getInt("index") to AbstractVision.createFromNbt(it) }.toMutableMap())
 		}
 	}

@@ -1,11 +1,11 @@
 package miyucomics.scryglass.visions
 
 import miyucomics.scryglass.ScryglassMain.Companion.id
-import net.minecraft.client.gui.DrawContext
-import net.minecraft.client.render.RenderLayer
-import net.minecraft.client.util.math.MatrixStack
-import net.minecraft.nbt.NbtCompound
-import net.minecraft.network.PacketByteBuf
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.renderer.RenderType
+import com.mojang.blaze3d.vertex.PoseStack
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.FriendlyByteBuf
 import org.joml.Vector3f
 
 class RectVision(visionType: VisionType<RectVision>) : AbstractVision(visionType) {
@@ -19,19 +19,19 @@ class RectVision(visionType: VisionType<RectVision>) : AbstractVision(visionType
 		this.color = color
 	}
 
-	override fun renderCustom(matrices: MatrixStack, drawContext: DrawContext, deltaTime: Float) {
-		val buffer = drawContext.vertexConsumers.getBuffer(RenderLayer.getGuiOverlay())
-		val matrix = matrices.peek().positionMatrix
+	override fun renderCustom(matrices: PoseStack, drawContext: GuiGraphics, deltaTime: Float) {
+		val buffer = drawContext.bufferSource().getBuffer(RenderType.guiOverlay())
+		val matrix = matrices.last().pose()
 
-		buffer.vertex(matrix, position.x + size.x, position.y, 0f).color(color).next()
-		buffer.vertex(matrix, position.x + size.x, position.y - size.y, 0f).color(color).next()
-		buffer.vertex(matrix, position.x, position.y - size.y, 0f).color(color).next()
-		buffer.vertex(matrix, position.x, position.y, 0f).color(color).next()
+		buffer.addVertex(matrix, position.x + size.x, position.y, 0f).setColor(color)
+		buffer.addVertex(matrix, position.x + size.x, position.y - size.y, 0f).setColor(color)
+		buffer.addVertex(matrix, position.x, position.y - size.y, 0f).setColor(color)
+		buffer.addVertex(matrix, position.x, position.y, 0f).setColor(color)
 
-		drawContext.draw()
+		drawContext.flush()
 	}
 
-	override fun writeNBTCustom(compound: NbtCompound) {
+	override fun writeNBTCustom(compound: CompoundTag) {
 		compound.putFloat("x", position.x)
 		compound.putFloat("y", position.y)
 		compound.putFloat("z", position.z)
@@ -41,19 +41,19 @@ class RectVision(visionType: VisionType<RectVision>) : AbstractVision(visionType
 		compound.putInt("color", color)
 	}
 
-	override fun readNBTCustom(compound: NbtCompound) {
+	override fun readNBTCustom(compound: CompoundTag) {
 		position = Vector3f(compound.getFloat("x"), compound.getFloat("y"), compound.getFloat("z"))
 		size = Vector3f(compound.getFloat("width"), compound.getFloat("height"), compound.getFloat("depth"))
 		color = compound.getInt("color")
 	}
 
-	override fun writeBufCustom(buf: PacketByteBuf) {
+	override fun writeBufCustom(buf: FriendlyByteBuf) {
 		buf.writeVector3f(position)
 		buf.writeVector3f(size)
 		buf.writeInt(color)
 	}
 
-	override fun readBufCustom(buf: PacketByteBuf) {
+	override fun readBufCustom(buf: FriendlyByteBuf) {
 		position = buf.readVector3f()
 		size = buf.readVector3f()
 		color = buf.readInt()

@@ -1,44 +1,48 @@
 package miyucomics.scryglass
 
-import miyucomics.scryglass.ScryglassMain.Companion.DIMENSIONS_CHANNEL
 import miyucomics.scryglass.misc.ClientManager
-import net.fabricmc.api.ClientModInitializer
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs
-import net.minecraft.client.MinecraftClient
-import net.minecraft.util.math.MathHelper
+import net.minecraft.client.Minecraft
+import net.minecraft.util.Mth
+import net.neoforged.bus.api.IEventBus
+import net.neoforged.neoforge.client.event.ClientTickEvent
+import net.neoforged.neoforge.client.event.RenderGuiEvent
+import net.neoforged.neoforge.common.NeoForge
 
-object ScryglassClient : ClientModInitializer {
+object ScryglassClient {
 	var previousWidth = 0
 	var previousHeight = 0
 	var previousFov = 0
 
-	override fun onInitializeClient() {
-		ClientManager.init()
-		HudRenderCallback.EVENT.register { drawContext, tickDelta -> ClientManager.render(drawContext, tickDelta) }
+	fun init(@Suppress("UNUSED_PARAMETER") modBus: IEventBus) {
+		NeoForge.EVENT_BUS.addListener<RenderGuiEvent.Post> { event ->
+			ClientManager.render(event.guiGraphics, event.partialTick.getGameTimeDeltaPartialTick(false))
+		}
 
-		ClientPlayConnectionEvents.JOIN.register { _, _, client -> sendDimensions(client) }
-
-		ClientTickEvents.END_CLIENT_TICK.register { client ->
-			if (client.world == null)
-				return@register
-			if (client.window.scaledWidth == previousWidth && client.window.scaledHeight == previousHeight && client.options.fov.value == previousFov)
-				return@register
+		NeoForge.EVENT_BUS.addListener<ClientTickEvent.Post> {
+			val client = Minecraft.getInstance()
+			if (client.level == null || client.connection == null) {
+				previousWidth = 0
+				previousHeight = 0
+				previousFov = 0
+				return@addListener
+			}
+			val width = client.window.guiScaledWidth
+			val height = client.window.guiScaledHeight
+			val fov = client.options.fov().get()
+			if (width == previousWidth && height == previousHeight && fov == previousFov)
+				return@addListener
 			sendDimensions(client)
-			previousWidth = client.window.scaledWidth
-			previousHeight = client.window.scaledHeight
-			previousFov = client.options.fov.value
+			previousWidth = width
+			previousHeight = height
+			previousFov = fov
 		}
 	}
 
-	private fun sendDimensions(client: MinecraftClient) {
-		ClientPlayNetworking.send(DIMENSIONS_CHANNEL, PacketByteBufs.create().apply {
-			writeDouble(client.window.scaledWidth.toDouble())
-			writeDouble(client.window.scaledHeight.toDouble())
-			writeDouble(MathHelper.RADIANS_PER_DEGREE * client.options.fov.value.toDouble())
-		})
+	private fun sendDimensions(client: Minecraft) {
+		ScryglassNetworking.sendDimensions(
+			client.window.guiScaledWidth.toDouble(),
+			client.window.guiScaledHeight.toDouble(),
+			Mth.DEG_TO_RAD.toDouble() * client.options.fov().get().toDouble()
+		)
 	}
 }

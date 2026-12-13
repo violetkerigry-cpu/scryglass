@@ -1,11 +1,11 @@
 package miyucomics.scryglass.visions
 
 import miyucomics.scryglass.ScryglassMain.Companion.id
-import net.minecraft.client.gui.DrawContext
-import net.minecraft.client.render.RenderLayer
-import net.minecraft.client.util.math.MatrixStack
-import net.minecraft.nbt.NbtCompound
-import net.minecraft.network.PacketByteBuf
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.renderer.RenderType
+import com.mojang.blaze3d.vertex.PoseStack
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.FriendlyByteBuf
 import org.joml.Vector3f
 
 class LineVision(visionType: VisionType<LineVision>) : AbstractVision(visionType) {
@@ -19,9 +19,9 @@ class LineVision(visionType: VisionType<LineVision>) : AbstractVision(visionType
 		this.color = color
 	}
 
-	override fun renderCustom(matrices: MatrixStack, drawContext: DrawContext, deltaTime: Float) {
-		val buffer = drawContext.vertexConsumers.getBuffer(RenderLayer.getGuiOverlay())
-		val matrix = matrices.peek().positionMatrix
+	override fun renderCustom(matrices: PoseStack, drawContext: GuiGraphics, deltaTime: Float) {
+		val buffer = drawContext.bufferSource().getBuffer(RenderType.guiOverlay())
+		val matrix = matrices.last().pose()
 
 		val direction = Vector3f(b).sub(a).normalize()
 		var perpendicular = Vector3f(direction).cross(Vector3f(0f, 0f, 1f)).normalize()
@@ -34,15 +34,15 @@ class LineVision(visionType: VisionType<LineVision>) : AbstractVision(visionType
 		val v3 = Vector3f(b).sub(offset)
 		val v4 = Vector3f(a).sub(offset)
 
-		buffer.vertex(matrix, v4.x, v4.y, 0f).color(color).next()
-		buffer.vertex(matrix, v3.x, v3.y, 0f).color(color).next()
-		buffer.vertex(matrix, v2.x, v2.y, 0f).color(color).next()
-		buffer.vertex(matrix, v1.x, v1.y, 0f).color(color).next()
+		buffer.addVertex(matrix, v4.x, v4.y, 0f).setColor(color)
+		buffer.addVertex(matrix, v3.x, v3.y, 0f).setColor(color)
+		buffer.addVertex(matrix, v2.x, v2.y, 0f).setColor(color)
+		buffer.addVertex(matrix, v1.x, v1.y, 0f).setColor(color)
 
-		drawContext.draw()
+		drawContext.flush()
 	}
 
-	override fun writeNBTCustom(compound: NbtCompound) {
+	override fun writeNBTCustom(compound: CompoundTag) {
 		compound.putFloat("ax", a.x)
 		compound.putFloat("ay", a.y)
 		compound.putFloat("az", a.z)
@@ -52,19 +52,19 @@ class LineVision(visionType: VisionType<LineVision>) : AbstractVision(visionType
 		compound.putInt("color", color)
 	}
 
-	override fun readNBTCustom(compound: NbtCompound) {
+	override fun readNBTCustom(compound: CompoundTag) {
 		a = Vector3f(compound.getFloat("ax"), compound.getFloat("ay"), compound.getFloat("az"))
 		b = Vector3f(compound.getFloat("bx"), compound.getFloat("by"), compound.getFloat("bz"))
 		color = compound.getInt("color")
 	}
 
-	override fun writeBufCustom(buf: PacketByteBuf) {
+	override fun writeBufCustom(buf: FriendlyByteBuf) {
 		buf.writeVector3f(a)
 		buf.writeVector3f(b)
 		buf.writeInt(color)
 	}
 
-	override fun readBufCustom(buf: PacketByteBuf) {
+	override fun readBufCustom(buf: FriendlyByteBuf) {
 		a = buf.readVector3f()
 		b = buf.readVector3f()
 		color = buf.readInt()
